@@ -84,7 +84,7 @@ snap_gauges <- function(gauges, network, tolerance_m = 50,
   if (length(eligible) == 0) {
     message("No gauges with gauge_type in c(",
             paste0('"', snap_types, '"', collapse = ", "),
-            ") — nothing to snap.")
+            ") - nothing to snap.")
     return(gauges)
   }
 
