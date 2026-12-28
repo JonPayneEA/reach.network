@@ -12,7 +12,7 @@
 #               optional long-format model metadata CSV (gauge_id, model_name)
 # Outputs:      river_network_spatial.png, river_network_schematic.png,
 #               river_network_combined.png, river_network_interactive.html
-# Dependencies: sf, igraph, ggplot2, patchwork, visNetwork, data.table
+# Dependencies: sf, igraph, ggplot2, patchwork, visNetwork, data.table, reach.viz
 #               (data.table used for CSV I/O per fastverse governance;
 #                all others non-fastverse, justified above in module headers)
 # ============================================================ #
@@ -181,8 +181,9 @@ network_diagram <- function(network_path,
         igraph::vcount(g_simple), " key nodes"
       ),
       theme = ggplot2::theme(
-        plot.title    = ggplot2::element_text(face = "bold", size = 13),
-        plot.subtitle = ggplot2::element_text(colour = "grey50", size = 9)
+        plot.title    = ggplot2::element_text(face = "bold", size = 14,
+                                              colour = .colour("ink")),
+        plot.subtitle = ggplot2::element_text(colour = .colour("soft"), size = 11)
       )
     )
 

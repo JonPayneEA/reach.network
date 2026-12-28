@@ -7,40 +7,13 @@
 # Author:       Jon Payne
 # Created:      2026-04-01
 # Modified:     2026-04-01 - JP: initial creation
+#               2026-12-28 - JP: drawn in the reach.viz style
 # Tier:         3
 # Inputs:       sf LINESTRING network; sf POINT gauges (post-snap);
 #               optional model_meta data frame (gauge_id, model_name)
 # Outputs:      ggplot2 object
-# Dependencies: sf, ggplot2 (ggplot2 acceptable for Tier 2-3 per governance)
+# Dependencies: sf, reach.viz, ggplot2 (ggplot2 acceptable for Tier 2-3 per governance)
 # ============================================================ #
-
-#' Palette constants
-#'
-#' Shared colour definitions used by all plot functions.
-#' @keywords internal
-.type_colours <- c(
-  gauge_flow    = "#D85A30",
-  gauge_stage   = "#D85A30",
-  gauge_rain    = "#4A90D9",
-  gauge_unsnap  = "#888780",
-  confluence    = "#5F5E5A",
-  headwater     = "#639922",
-  outlet        = "#1D9E75",
-  other         = "#888780"
-)
-
-#' @keywords internal
-.type_fills <- c(
-  gauge_flow    = "#FAECE7",
-  gauge_stage   = "#FAECE7",
-  gauge_rain    = "#E8F1FB",
-  gauge_unsnap  = "#F1EFE8",
-  confluence    = "#F1EFE8",
-  headwater     = "#EAF3DE",
-  outlet        = "#E1F5EE",
-  other         = "#F1EFE8"
-)
-
 
 #' Spatial map of the river network and gauge locations
 #'
@@ -84,7 +57,7 @@ plot_spatial <- function(network, gauges, model_meta = NULL,
   rain_gauges      <- gauges[gauges$gauge_type == "rain", ]
 
   p <- ggplot2::ggplot() +
-    ggplot2::geom_sf(data = network, colour = "steelblue", linewidth = 0.4,
+    ggplot2::geom_sf(data = network, colour = .colour("river"), linewidth = 0.4,
                      alpha = 0.7)
 
   # Snapped flow/stage gauges
@@ -92,14 +65,14 @@ plot_spatial <- function(network, gauges, model_meta = NULL,
     p <- p +
       ggplot2::geom_sf(
         data = snapped_gauges,
-        colour = .type_colours[["gauge_flow"]],
-        fill   = .type_fills[["gauge_flow"]],
+        colour = .type_colour("gauge_flow"),
+        fill   = .type_fill("gauge_flow"),
         shape = 21, size = 3, stroke = 1
       ) +
       ggplot2::geom_sf_text(
         data = snapped_gauges,
         ggplot2::aes(label = display_label),
-        nudge_x = label_offset, hjust = 0, size = 2.2, colour = "grey30"
+        nudge_x = label_offset, hjust = 0, size = 2.8, colour = .colour("ink")
       )
   }
 
@@ -108,14 +81,14 @@ plot_spatial <- function(network, gauges, model_meta = NULL,
     p <- p +
       ggplot2::geom_sf(
         data = unsnapped_gauges,
-        colour = .type_colours[["gauge_unsnap"]],
-        fill   = "white",
-        shape = 21, size = 3, stroke = 1, linetype = "dashed"
+        colour = .type_colour("gauge_unsnap"),
+        fill   = .colour("paper"),
+        shape = 21, size = 3, stroke = 1
       ) +
       ggplot2::geom_sf_text(
         data = unsnapped_gauges,
         ggplot2::aes(label = paste0(display_label, "\n[unsnapped]")),
-        nudge_x = label_offset, hjust = 0, size = 2.0, colour = "grey50"
+        nudge_x = label_offset, hjust = 0, size = 2.6, colour = .colour("soft")
       )
     warning(
       nrow(unsnapped_gauges),
@@ -128,14 +101,14 @@ plot_spatial <- function(network, gauges, model_meta = NULL,
     p <- p +
       ggplot2::geom_sf(
         data = rain_gauges,
-        colour = .type_colours[["gauge_rain"]],
-        fill   = .type_fills[["gauge_rain"]],
+        colour = .type_colour("gauge_rain"),
+        fill   = .type_fill("gauge_rain"),
         shape = 23, size = 3, stroke = 1   # diamond shape for rain
       ) +
       ggplot2::geom_sf_text(
         data = rain_gauges,
         ggplot2::aes(label = display_label),
-        nudge_x = label_offset, hjust = 0, size = 2.2, colour = "grey30"
+        nudge_x = label_offset, hjust = 0, size = 2.8, colour = .colour("ink")
       )
   }
 
@@ -150,14 +123,9 @@ plot_spatial <- function(network, gauges, model_meta = NULL,
         else ""
       )
     ) +
-    ggplot2::theme_minimal(base_size = 10) +
-    ggplot2::theme(
-      axis.text     = ggplot2::element_blank(),
-      axis.title    = ggplot2::element_blank(),
-      panel.grid    = ggplot2::element_line(colour = "grey95"),
-      plot.title    = ggplot2::element_text(face = "bold", size = 11),
-      plot.subtitle = ggplot2::element_text(colour = "grey50", size = 8)
-    )
+    # Room for the labels, which sit to the right of their gauges.
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.15))) +
+    .map_theme()
 }
 
 
@@ -172,11 +140,7 @@ plot_spatial <- function(network, gauges, model_meta = NULL,
   }
 
   # Collapse model names per gauge (handles many-to-many)
-  model_summary <- tapply(
-    model_meta$model_name,
-    model_meta$gauge_id,
-    \(x) paste(unique(x), collapse = " \u00b7 ")   # middot separator
-  )
+  model_summary <- .build_model_summary(model_meta)
 
   for (i in seq_len(nrow(gauges))) {
     gid <- gauges$gauge_id[i]

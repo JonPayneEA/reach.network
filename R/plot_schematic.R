@@ -8,11 +8,12 @@
 # Author:       Jon Payne
 # Created:      2026-04-01
 # Modified:     2026-04-01 - JP: initial creation
+#               2026-12-28 - JP: drawn in the reach.viz style
 # Tier:         3
 # Inputs:       simplified igraph; layout_df; optional model_meta and
 #               rain_gauges data frames
 # Outputs:      ggplot2 object
-# Dependencies: ggplot2, igraph (ggplot2 acceptable for Tier 2-3)
+# Dependencies: ggplot2, igraph, reach.viz (ggplot2 acceptable for Tier 2-3)
 # ============================================================ #
 
 #' Schematic diagram of a simplified river network
@@ -24,8 +25,8 @@
 #' If `model_meta` is supplied, gauge labels gain a third line listing the
 #' models served by that gauge (e.g. `"G001\nMain Gauge\nHEC-RAS \u00b7 ISIS"`).
 #' Rain gauges (those not anchored to the river network) are shown in a
-#' separate column to the right with a distinct colour, connected to their
-#' model annotations via dashed lines.
+#' separate column to the right with a distinct colour, above the names of
+#' their models.
 #'
 #' @param g_simple Simplified directed `igraph` (`$graph` from
 #'   [simplify_network()]).
@@ -61,27 +62,27 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
   edge_geom <- edge_geometry(g_simple, layout_df)
 
   # Node colours (flow/stage gauges share the same palette key)
-  node_fill   <- .type_fills[match_type_key(layout_df$type)]
-  node_colour <- .type_colours[match_type_key(layout_df$type)]
+  node_fill   <- .type_fill(match_type_key(layout_df$type))
+  node_colour <- .type_colour(match_type_key(layout_df$type))
 
   p <- ggplot2::ggplot() +
     # Edge segment 1: vertical drop from source node
     ggplot2::geom_segment(
       data = edge_geom,
       ggplot2::aes(x = x, y = y - box_hh, xend = x, yend = ymid),
-      colour = "steelblue", linewidth = 0.4
+      colour = .colour("river"), linewidth = 0.4
     ) +
     # Edge segment 2: horizontal jog
     ggplot2::geom_segment(
       data = edge_geom,
       ggplot2::aes(x = x, y = ymid, xend = xend, yend = ymid),
-      colour = "steelblue", linewidth = 0.4
+      colour = .colour("river"), linewidth = 0.4
     ) +
     # Edge segment 3: vertical drop into target (with arrow)
     ggplot2::geom_segment(
       data = edge_geom,
       ggplot2::aes(x = xend, y = ymid, xend = xend, yend = yend + box_hh),
-      colour = "steelblue", linewidth = 0.4,
+      colour = .colour("river"), linewidth = 0.4,
       arrow = ggplot2::arrow(length = ggplot2::unit(1.5, "mm"), type = "closed")
     ) +
     # Reach-count badge on each edge
@@ -94,7 +95,7 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
       ),
       size = 1.8, label.size = 0.2,
       label.r = ggplot2::unit(1.5, "pt"),
-      fill = "white", colour = "grey50",
+      fill = .colour("paper"), colour = .colour("soft"),
       label.padding = ggplot2::unit(1.5, "pt")
     ) +
     # Node boxes
@@ -113,7 +114,7 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
       data = layout_df,
       ggplot2::aes(x = x, y = y, label = label),
       size = 1.8, fontface = "bold", lineheight = 0.8,
-      colour = "grey20"
+      colour = .colour("ink")
     ) +
     ggplot2::coord_cartesian(clip = "off") +
     ggplot2::labs(
@@ -124,12 +125,7 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
         " original reaches  |  edge labels = collapsed reach count"
       )
     ) +
-    ggplot2::theme_void(base_size = 10) +
-    ggplot2::theme(
-      plot.title    = ggplot2::element_text(face = "bold", size = 11),
-      plot.subtitle = ggplot2::element_text(colour = "grey50", size = 8),
-      plot.margin   = ggplot2::margin(10, 15, 10, 15)
-    )
+    .map_theme()
 
   # Append rain gauge panel if provided
   if (!is.null(rain_gauges) && nrow(rain_gauges) > 0) {
@@ -148,11 +144,7 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
     return(layout_df)
   }
 
-  model_summary <- tapply(
-    model_meta$model_name,
-    model_meta$gauge_id,
-    \(x) paste(unique(x), collapse = " \u00b7 ")
-  )
+  model_summary <- .build_model_summary(model_meta)
 
   # Gauge labels in layout_df start with "gauge_id\ngauge_name"
   # We need to match on gauge_id which is embedded in the label first line
@@ -176,8 +168,8 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
 #' @keywords internal
 .add_rain_panel <- function(p, rain_gauges, model_meta, box_hh) {
   n_rain  <- nrow(rain_gauges)
-  # Place rain gauges in a column at x = 1.15, evenly spaced vertically
-  rain_y  <- seq(0, -(n_rain - 1) * 0.3, length.out = n_rain)
+  # Place rain gauges in a column at x = 1.15, with a gap between the boxes
+  rain_y  <- -(seq_len(n_rain) - 1) * box_hh * 2.6
 
   rain_df <- data.frame(
     x     = 1.15,
@@ -188,11 +180,7 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
   )
 
   if (!is.null(model_meta)) {
-    model_summary <- tapply(
-      model_meta$model_name,
-      model_meta$gauge_id,
-      \(x) paste(unique(x), collapse = " \u00b7 ")
-    )
+    model_summary <- .build_model_summary(model_meta)
     rain_df$label <- vapply(seq_len(nrow(rain_df)), \(i) {
       gid <- rain_df$id[i]
       if (!is.null(model_summary[[gid]])) {
@@ -213,20 +201,20 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
         xmin = x - box_hw, xmax = x + box_hw,
         ymin = y - box_hh, ymax = y + box_hh
       ),
-      fill = .type_fills[["gauge_rain"]],
-      colour = .type_colours[["gauge_rain"]],
+      fill = .type_fill("gauge_rain"),
+      colour = .type_colour("gauge_rain"),
       linewidth = 0.5
     ) +
     ggplot2::geom_text(
       data = rain_df,
       ggplot2::aes(x = x, y = y, label = label),
       size = 1.8, fontface = "bold", lineheight = 0.8,
-      colour = "grey20"
+      colour = .colour("ink")
     ) +
     # "Rain gauges" column header
     ggplot2::annotate(
-      "text", x = 1.15, y = 0.15,
-      label = "Rain gauges", size = 2, colour = .type_colours[["gauge_rain"]],
+      "text", x = 1.15, y = box_hh * 1.2, vjust = 0,
+      label = "Rain gauges", size = 2.4, colour = .colour("ink"),
       fontface = "bold"
     )
 }
