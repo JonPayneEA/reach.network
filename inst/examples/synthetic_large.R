@@ -6,7 +6,7 @@
 # Sections 3-10 are identical to the small example — the algorithm scales
 # without modification.
 #
-# Dependencies: sf, igraph, ggplot2, patchwork
+# Dependencies: sf, igraph, ggplot2, patchwork, reach.viz
 # =============================================================================
 
 library(sf)
@@ -501,41 +501,38 @@ edge_geom <- do.call(rbind, lapply(seq_len(ecount(g_simple)), \(i) {
 
 # -- 7. Colour palette -------------------------------------------------------
 
+# The same meanings as in the package's own diagrams.
+flood <- reach.viz::flood_colours()
 type_colours <- c(
-  gauge      = "#D85A30",
-  confluence = "#5F5E5A",
-  headwater  = "#639922",
-  outlet     = "#1D9E75",
-  other      = "#888780"
+  gauge      = flood[["alternative"]],
+  confluence = flood[["soft"]],
+  headwater  = reach.viz::flood_palette()[["green"]],
+  outlet     = reach.viz::flood_palette()[["purple"]],
+  other      = flood[["reference"]]
 )
 
-type_fills <- c(
-  gauge      = "#FAECE7",
-  confluence = "#F1EFE8",
-  headwater  = "#EAF3DE",
-  outlet     = "#E1F5EE",
-  other      = "#F1EFE8"
-)
+# A pale fill of each: 14% of the colour, the rest white.
+type_fills <- vapply(type_colours, function(col) {
+  rgb(t(0.14 * col2rgb(col) + 0.86 * 255), maxColorValue = 255)
+}, character(1))
+
+map_theme <- reach.viz::theme_flood(grid = "none") +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line.x = element_blank(), axis.ticks.x = element_blank(),
+        panel.grid.major = element_blank())
 
 
 # -- 8. Plot: spatial view ---------------------------------------------------
 
 p_spatial <- ggplot() +
-  geom_sf(data = reaches, colour = "steelblue", linewidth = 0.5) +
-  geom_sf(data = gauges, colour = "#D85A30", fill = "#FAECE7",
+  geom_sf(data = reaches, colour = flood[["simulated"]], linewidth = 0.5) +
+  geom_sf(data = gauges, colour = type_colours[["gauge"]], fill = type_fills[["gauge"]],
           shape = 21, size = 3, stroke = 1) +
   geom_sf_text(data = gauges, aes(label = gauge_name),
-               nudge_x = 20, hjust = 0, size = 2.2, colour = "grey30") +
+               nudge_x = 20, hjust = 0, size = 2.2, colour = flood[["ink"]]) +
   labs(title = "Spatial view",
        subtitle = paste(nrow(reaches), "reaches,", nrow(gauges), "gauges")) +
-  theme_minimal(base_size = 10) +
-  theme(
-    axis.text     = element_blank(),
-    axis.title    = element_blank(),
-    panel.grid    = element_line(colour = "grey95"),
-    plot.title    = element_text(face = "bold", size = 11),
-    plot.subtitle = element_text(colour = "grey50", size = 8)
-  )
+  map_theme
 
 
 # -- 9. Plot: schematic diagram ----------------------------------------------
@@ -556,19 +553,19 @@ p_schema <- ggplot() +
   geom_segment(
     data = edge_geom,
     aes(x = x, y = y - box_hh, xend = x, yend = ymid),
-    colour = "steelblue", linewidth = 0.4
+    colour = flood[["simulated"]], linewidth = 0.4
   ) +
   # Edge segment 2: horizontal jog
   geom_segment(
     data = edge_geom,
     aes(x = x, y = ymid, xend = xend, yend = ymid),
-    colour = "steelblue", linewidth = 0.4
+    colour = flood[["simulated"]], linewidth = 0.4
   ) +
   # Edge segment 3: vertical drop into target (with arrow)
   geom_segment(
     data = edge_geom,
     aes(x = xend, y = ymid, xend = xend, yend = yend + box_hh),
-    colour = "steelblue", linewidth = 0.4,
+    colour = flood[["simulated"]], linewidth = 0.4,
     arrow = arrow(length = unit(1.5, "mm"), type = "closed")
   ) +
   # Reach-count badge on each edge
@@ -580,7 +577,7 @@ p_schema <- ggplot() +
       label = n_reaches
     ),
     size = 1.8, label.size = 0.2, label.r = unit(1.5, "pt"),
-    fill = "white", colour = "grey50",
+    fill = flood[["paper"]], colour = flood[["soft"]],
     label.padding = unit(1.5, "pt")
   ) +
   # Node boxes
@@ -598,7 +595,7 @@ p_schema <- ggplot() +
     data = layout_df,
     aes(x = x, y = y, label = label),
     size = 1.8, fontface = "bold", lineheight = 0.8,
-    colour = "grey20"
+    colour = flood[["ink"]]
   ) +
   scale_fill_manual(values = type_fills) +
   scale_colour_manual(values = type_colours) +
@@ -610,12 +607,7 @@ p_schema <- ggplot() +
       "edge labels = collapsed reach count"
     )
   ) +
-  theme_void(base_size = 10) +
-  theme(
-    plot.title    = element_text(face = "bold", size = 11),
-    plot.subtitle = element_text(colour = "grey50", size = 8),
-    plot.margin   = margin(10, 15, 10, 15)
-  )
+  map_theme
 
 
 # -- 10. Combine and save ---------------------------------------------------
@@ -628,7 +620,7 @@ p_combined <- p_spatial + p_schema +
                      n_nodes, "key nodes"),
     theme    = theme(
       plot.title    = element_text(face = "bold", size = 13),
-      plot.subtitle = element_text(colour = "grey50", size = 9)
+      plot.subtitle = element_text(colour = flood[["soft"]], size = 9)
     )
   )
 

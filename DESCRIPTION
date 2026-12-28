@@ -1,6 +1,6 @@
 Package: reach.network
 Title: River Network Diagram Tools for OS NGD Water Network Data
-Version: 0.1.0
+Version: 0.2.0
 Authors@R:
     person("Environment Agency", role = c("aut", "cre"),
            email = "floodforecasting@environment-agency.gov.uk")
@@ -18,7 +18,11 @@ Imports:
     ggplot2 (>= 3.4.0),
     patchwork (>= 1.1.0),
     visNetwork (>= 2.1.0),
-    data.table (>= 1.14.0)
+    data.table (>= 1.14.0),
+    grDevices,
+    reach.viz (>= 0.3.0)
 Suggests:
     testthat (>= 3.0.0)
+Remotes:
+    JonPayneEA/reach.viz
 Config/testthat/edition: 3

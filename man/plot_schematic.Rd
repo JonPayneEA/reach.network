@@ -31,8 +31,8 @@ were collapsed into it.
 If \code{model_meta} is supplied, gauge labels gain a third line listing the
 models served by that gauge (e.g. \code{"G001\\nMain Gauge\\nHEC-RAS \\u00b7 ISIS"}).
 Rain gauges (those not anchored to the river network) are shown in a
-separate column to the right with a distinct colour, connected to their
-model annotations via dashed lines.
+separate column to the right with a distinct colour, above the names of
+their models.
 }
 \examples{
 \dontrun{

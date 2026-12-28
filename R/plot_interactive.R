@@ -65,11 +65,13 @@ plot_interactive <- function(g_simple, layout_df, model_meta = NULL,
     title = .build_tooltip(layout_df, model_summary),  # HTML tooltip
     x     = layout_df$x * 1200,   # scale to pixel-ish coords
     y     = layout_df$y * -300,
-    color.background = .type_fills[match_type_key(layout_df$type)],
-    color.border     = .type_colours[match_type_key(layout_df$type)],
+    color.background = .type_fill(match_type_key(layout_df$type)),
+    color.border     = .type_colour(match_type_key(layout_df$type)),
     shape     = "box",
     font.size = 11,
     font.bold = TRUE,
+    borderWidth = 1.5,
+    borderWidthSelected = 2,
     stringsAsFactors = FALSE
   )
 
@@ -91,7 +93,7 @@ plot_interactive <- function(g_simple, layout_df, model_meta = NULL,
     label  = as.character(igraph::E(g_simple)$n_reaches),
     title  = paste0(igraph::E(g_simple)$n_reaches, " reach(es)"),
     arrows = "to",
-    color  = "steelblue",
+    color  = .colour("river"),
     font.size = 9,
     stringsAsFactors = FALSE
   )
@@ -122,11 +124,13 @@ plot_interactive <- function(g_simple, layout_df, model_meta = NULL,
       title = rain_tooltip,
       x     = max(nodes$x) + 250,
       y     = seq(0, (nrow(rain_gauges) - 1) * 80, by = 80),
-      color.background = .type_fills[["gauge_rain"]],
-      color.border     = .type_colours[["gauge_rain"]],
+      color.background = .type_fill("gauge_rain"),
+      color.border     = .type_colour("gauge_rain"),
       shape     = "diamond",
       font.size = 11,
       font.bold = TRUE,
+      borderWidth = 1.5,
+      borderWidthSelected = 2,
       stringsAsFactors = FALSE
     )
 
