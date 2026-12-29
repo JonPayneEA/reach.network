@@ -165,5 +165,8 @@ gauge_node_map <- function(gauges, network, label_col = "gauge_name") {
     as.character(network$startnode[row[1]])
   }, character(1))
 
-  setNames(nodes, snapped[[label_col]])
+  out <- setNames(nodes, snapped[[label_col]])
+  # The names are for reading; the IDs find each gauge's models.
+  if ("gauge_id" %in% names(snapped)) attr(out, "gauge_id") <- as.character(snapped$gauge_id)
+  out
 }

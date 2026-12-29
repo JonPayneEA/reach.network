@@ -44,3 +44,24 @@ test_that("simplify_network() ends when the network holds a loop", {
   expect_equal(e$from, c("a", "b", "c", "c"))
   expect_equal(e$to, c("b", "c", "b", "e"))
 })
+
+# Guard: "missing value where TRUE/FALSE needed"
+test_that("hierarchical_layout() places every node of a network with two outlets", {
+  # Two rivers: a and b join at c, then reach o; p runs to q.
+  g <- quietly(build_ngd_graph(links(c("a", "b", "c", "p"), c("c", "c", "o", "q"))))
+  s <- quietly(simplify_network(g))
+  at <- hierarchical_layout(s$graph, s$node_meta)
+  x <- stats::setNames(at$x, at$name)
+  expect_false(anyNA(x))
+  # Three branches: c and o sit over the first two thirds, p and q over the last, at 1/6, 1/2 and
+  # 5/6 for a, b and p before they are stretched to run from 0.05 to 0.95.
+  expect_equal(unname(x[c("a", "b", "p", "q")]), c(0.05, 0.5, 0.95, 0.95))
+  expect_equal(x[["c"]], 0.275)
+  expect_equal(x[["o"]], 0.275)
+})
+
+test_that("hierarchical_layout() says when a network holds a loop", {
+  g <- quietly(build_ngd_graph(links(c("a", "b", "c", "c"), c("b", "c", "b", "e"))))
+  s <- quietly(simplify_network(g))
+  expect_error(hierarchical_layout(s$graph, s$node_meta), "holds a loop")
+})

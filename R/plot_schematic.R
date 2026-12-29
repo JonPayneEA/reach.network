@@ -146,17 +146,8 @@ plot_schematic <- function(g_simple, layout_df, model_meta = NULL,
 
   model_summary <- .build_model_summary(model_meta)
 
-  # Gauge labels in layout_df start with "gauge_id\ngauge_name"
-  # We need to match on gauge_id which is embedded in the label first line
-  for (i in seq_len(nrow(layout_df))) {
-    if (layout_df$type[i] != "gauge") next
-
-    # Extract the gauge_id from the label (first token before \n)
-    gid <- strsplit(layout_df$label[i], "\n")[[1]][1]
-    if (!is.null(model_summary[[gid]])) {
-      layout_df$label[i] <- paste0(layout_df$label[i], "\n",
-                                    model_summary[[gid]])
-    }
+  for (i in which(layout_df$type == "gauge")) {
+    layout_df$label[i] <- .gauge_label(layout_df, i, model_summary)
   }
 
   layout_df
