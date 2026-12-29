@@ -75,3 +75,32 @@ test_that("fills are pale and solid", {
   local_mocked_bindings(.type_colours = function() c(other = "#000000"))
   expect_equal(.type_fill("other"), "#DBDBDB")
 })
+
+line <- function(...) sf::st_linestring(matrix(c(...), ncol = 2, byrow = TRUE))
+# Two headwaters meet at c, then c -> d -> o. Upper and Lower are both on the reach d -> o.
+gauged <- function() {
+  net <- sf::st_sf(
+    osid = paste0("r", 1:4), startnode = c("h1", "h2", "c", "d"), endnode = c("c", "c", "d", "o"),
+    geometry = sf::st_sfc(line(0, 1000, 500, 500), line(1000, 1000, 500, 500),
+                          line(500, 500, 500, 250), line(500, 250, 500, 0), crs = 27700)
+  )
+  gauges <- sf::st_sf(
+    gauge_id = c("G1", "G2", "G3"), gauge_name = c("Upper", "Lower", "Side"), gauge_type = "flow",
+    geometry = sf::st_sfc(sf::st_point(c(500, 200)), sf::st_point(c(500, 50)),
+                          sf::st_point(c(100, 900)), crs = 27700)
+  )
+  s <- simplify_network(build_ngd_graph(net), gauge_node_map(snap_gauges(gauges, net), net))
+  list(graph = s$graph, layout = hierarchical_layout(s$graph, s$node_meta))
+}
+
+# Guard: Lower vanished, and no model name was drawn
+test_that("gauges that share a reach are both named, each with its models", {
+  d <- quiet(gauged())
+  models <- data.frame(gauge_id = c("G1", "G2", "G2"), model_name = c("PDM", "ISIS", "KW"))
+  p <- plot_schematic(d$graph, d$layout, models)
+  labels <- unlist(lapply(seq_along(p$layers), function(i) ggplot2::layer_data(p, i)$label))
+  expect_true(all(c("Upper\nPDM\nLower\nISIS \u00b7 KW", "Side") %in% labels))
+  titles <- plot_interactive(d$graph, d$layout, models)$x$nodes$title
+  expect_true(paste0("<b>Upper</b><br>Type: gauge<br>Models: PDM<br>",
+                     "<b>Lower</b><br>Type: gauge<br>Models: ISIS \u00b7 KW") %in% titles)
+})

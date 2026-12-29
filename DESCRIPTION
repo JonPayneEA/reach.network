@@ -1,6 +1,6 @@
 Package: reach.network
 Title: River Network Diagram Tools for OS NGD Water Network Data
-Version: 0.2.0
+Version: 0.2.1
 Authors@R:
     person("Environment Agency", role = c("aut", "cre"),
            email = "floodforecasting@environment-agency.gov.uk")

@@ -44,6 +44,10 @@
 #' @export
 hierarchical_layout <- function(g_simple, node_meta, min_gap = 0.14) {
   node_names  <- igraph::V(g_simple)$name
+  if (!igraph::is_dag(g_simple)) {
+    stop("The network holds a loop, so its nodes have no order from upstream to downstream. ",
+         "Look for a reach drawn against its flow.", call. = FALSE)
+  }
   topo_order  <- igraph::topo_sort(g_simple, mode = "out")
 
   # Depth: longest path from any headwater to each node
@@ -57,9 +61,9 @@ hierarchical_layout <- function(g_simple, node_meta, min_gap = 0.14) {
     }
   }
 
-  # Subtree width: number of leaves reachable from each node
+  # Subtree width: number of headwaters above each node, worked out from upstream down
   subtree_width <- setNames(rep(1L, length(node_names)), node_names)
-  for (v in rev(topo_order)) {
+  for (v in topo_order) {
     vname   <- igraph::V(g_simple)$name[v]
     in_nbs  <- igraph::neighbors(g_simple, v, mode = "in")
     if (length(in_nbs) > 0) {
@@ -96,8 +100,10 @@ hierarchical_layout <- function(g_simple, node_meta, min_gap = 0.14) {
     }
   }
 
-  outlet_node <- node_names[node_meta$type[match(node_names, node_meta$name)] == "outlet"][1]
-  assign_x(outlet_node, 0, 1)
+  # Each outlet has a share of the width, by the number of branches above it.
+  outlets <- node_names[igraph::degree(g_simple, mode = "out") == 0]
+  edge <- c(0, cumsum(subtree_width[outlets])) / sum(subtree_width[outlets])
+  for (k in seq_along(outlets)) assign_x(outlets[k], edge[k], edge[k + 1L])
 
   layout_df <- data.frame(
     name  = node_names,
@@ -107,7 +113,7 @@ hierarchical_layout <- function(g_simple, node_meta, min_gap = 0.14) {
   )
 
   # Merge type and label from node_meta
-  layout_df <- merge(layout_df, node_meta[, c("name", "type", "label")],
+  layout_df <- merge(layout_df, node_meta[, intersect(c("name", "type", "label", "gauge_id"), names(node_meta))],
                      by = "name", all.x = TRUE)
 
   # Post-layout spacing: enforce min_gap between nodes on the same depth row

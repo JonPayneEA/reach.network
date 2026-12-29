@@ -62,6 +62,8 @@ build_ngd_graph <- function(network) {
 }
 
 
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
 #' Simplify a river network graph
 #'
 #' Contracts intermediate (degree-2) nodes, retaining only:
@@ -154,12 +156,9 @@ simplify_network <- function(graph, gauge_nodes = character(0)) {
   simp_df  <- do.call(rbind, simplified_edges)
   g_simple <- igraph::graph_from_data_frame(simp_df, directed = TRUE)
 
-  # Build a reverse lookup: node_id -> gauge label
-  gauge_lookup <- if (length(gauge_nodes) > 0) {
-    setNames(names(gauge_nodes), gauge_nodes)
-  } else {
-    character(0)
-  }
+  # Gauges on one reach share its upstream node, so a node can hold several: one line each.
+  gauge_ids <- attr(gauge_nodes, "gauge_id") %||% names(gauge_nodes)
+  at_node <- function(what, nm) paste(what[which(gauge_nodes == nm)], collapse = "\n")
 
   # Node type and label
   node_names <- igraph::V(g_simple)$name
@@ -173,7 +172,7 @@ simplify_network <- function(graph, gauge_nodes = character(0)) {
   }, character(1))
 
   node_label <- vapply(node_names, \(nm) {
-    if (nm %in% names(gauge_lookup)) return(gauge_lookup[[nm]])
+    if (nm %in% gauge_nodes) return(at_node(names(gauge_nodes), nm))
     type <- node_type[match(nm, node_names)]
     switch(type,
       confluence = "Confluence",
@@ -187,6 +186,9 @@ simplify_network <- function(graph, gauge_nodes = character(0)) {
     name  = node_names,
     type  = node_type,
     label = node_label,
+    gauge_id = vapply(node_names, function(nm) {
+      if (nm %in% gauge_nodes) at_node(gauge_ids, nm) else NA_character_
+    }, character(1)),
     stringsAsFactors = FALSE
   )
 

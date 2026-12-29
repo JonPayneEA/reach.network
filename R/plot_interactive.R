@@ -177,15 +177,31 @@ plot_interactive <- function(g_simple, layout_df, model_meta = NULL,
 #' @keywords internal
 .build_tooltip <- function(layout_df, model_summary) {
   vapply(seq_len(nrow(layout_df)), \(i) {
-    nm  <- layout_df$label[i]
     typ <- layout_df$type[i]
-    tt  <- paste0("<b>", nm, "</b><br>Type: ", typ)
-
-    # Try to extract gauge_id from label (first line)
-    gid <- strsplit(nm, "\n")[[1]][1]
-    if (!is.null(model_summary[[gid]])) {
-      tt <- paste0(tt, "<br>Models: ", model_summary[[gid]])
-    }
-    tt
+    # Several gauges at one node have a heading each.
+    gauges <- if (typ == "gauge") .node_gauges(layout_df, i, model_summary) else
+      data.frame(name = layout_df$label[i], models = NA_character_)
+    paste(ifelse(is.na(gauges$models),
+                 paste0("<b>", gauges$name, "</b><br>Type: ", typ),
+                 paste0("<b>", gauges$name, "</b><br>Type: ", typ, "<br>Models: ", gauges$models)),
+          collapse = "<br>")
   }, character(1))
+}
+
+# The gauges at one node, a row each, with their models: NA where they have none. The models are
+# found by the gauge's ID, or by its name where the layout has no IDs.
+.node_gauges <- function(layout_df, i, model_summary) {
+  name <- strsplit(layout_df$label[i], "\n", fixed = TRUE)[[1]]
+  id <- if (is.null(layout_df$gauge_id) || is.na(layout_df$gauge_id[i])) name else
+    strsplit(layout_df$gauge_id[i], "\n", fixed = TRUE)[[1]]
+  models <- vapply(id, function(k) {
+    if (is.null(model_summary[[k]])) NA_character_ else model_summary[[k]]
+  }, character(1), USE.NAMES = FALSE)
+  data.frame(name = name, models = models)
+}
+
+# A gauge node's label: each gauge's name, then its models.
+.gauge_label <- function(layout_df, i, model_summary) {
+  g <- .node_gauges(layout_df, i, model_summary)
+  paste(ifelse(is.na(g$models), g$name, paste0(g$name, "\n", g$models)), collapse = "\n")
 }
